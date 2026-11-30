@@ -244,6 +244,8 @@ Read checkpoints in `/var/lib/vector` let it resume after a restart without dupl
 
 The config sends to `http://victoria-logs:9428/insert/elasticsearch/` with `VL-Stream-Fields: host,container_name,stream`.
 
+Appdata Backup: `/mnt/user/appdata/Nginx-Proxy-Manager-Official/data/logs` is excluded for vector. NPM's own backup already includes it, and NPM can write to it while vector is being backed up, which fails verification.
+
 ### victoria-logs
 
 Long-term store for all container logs and NPM access logs (from vector), Unraid's own syslog (Settings > Syslog Server > remote server `127.0.0.1` port 5514 UDP; Unraid keeps it only in RAM otherwise) and UniFi syslog: the gateway's (firewall, port-forward and system events) plus the switch's and access points' own logs (link up/down, spanning tree, Wi-Fi association and roaming). The gateway itself keeps only about 24 hours and Docker's rotation keeps about 30 MB per container. Search UI at `http://YOUR_SERVER_IP:9428/select/vmui/`, LAN only with no login, so it isn't proxied. Syslog is on 5514 rather than 514 so it never clashes with Unraid's own syslog server.
