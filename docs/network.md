@@ -33,7 +33,7 @@ The Unraid server's two NICs are bonded and carry a tagged VLAN for IoT.
 
 | Interface | What it is | Used by |
 |---|---|---|
-| `bond0` | `eth0` + `eth1`, bonding mode 4 (802.3ad/LACP), MII monitoring every 100 ms; address by DHCP | Unraid itself, Plex (host network), AdGuard Home (own IP) |
+| `bond0` | `eth0` + `eth1`, bonding mode 4 (802.3ad/LACP), MII monitoring every 100 ms; address by DHCP | Unraid itself, Plex (host network), AdGuard Home and adguard-mcp (own IPs) |
 | `bond0.4` | VLAN 4 (IoT) on top of the bond | Home Assistant VM |
 | `terranet` | User-defined Docker bridge network | All other containers |
 
@@ -43,6 +43,7 @@ The switch ports for `eth0` and `eth1` are configured as one LACP aggregate, wit
 
 - **`terranet`:** a custom bridge, so containers resolve each other by name and Nginx Proxy Manager can forward to `http://<container>:<port>` without exposing those ports anywhere else. Unraid's "preserve user-defined networks" setting is on, so it survives Docker restarts.
 - **AdGuard Home on `bond0`:** Unraid's custom network on the bond gives the container its own LAN IP (`YOUR_ADGUARD_IP`). DNS on port 53 then doesn't clash with anything on the host, and DHCP hands that IP out as the DNS server.
+- **adguard-mcp on `bond0`:** the AdGuard Home MCP server gets its own LAN IP (`YOUR_ADGUARD_MCP_IP`) too, for a different reason: the custom network is macvlan with "Host access to custom networks" off, so the host and `terranet` containers can't reach AdGuard Home, and the MCP server has to sit on `bond0` next to it. Its HTTP endpoint (port 3000) has no authentication. Recommended, not yet in place: a UniFi firewall rule so only Trusted and VPN can reach AdGuard Home's web UI (port 80) and the MCP port, with Kids and IoT blocked and no port forward to either.
 - **Plex on host:** for local network discovery.
 
 ## Firewall approach
