@@ -1,10 +1,10 @@
 # Containers
 
-The 19 Docker containers running on the Unraid server, from their Unraid templates. Values that identify the server (IPs, logins, tokens) are left out or shown as placeholders.
+The 20 Docker containers running on the Unraid server, from their Unraid templates. Values that identify the server (IPs, logins, tokens) are left out or shown as placeholders.
 
 ## Conventions
 
-- **Network:** everything is on the custom bridge network `terranet`, so containers reach each other by name (for example Nginx Proxy Manager forwards to `http://sonarr:8989`). Two exceptions: Plex uses the host network, and AdGuard Home gets its own LAN IP on `bond0` (see [Network](network.md)).
+- **Network:** everything is on the custom bridge network `terranet`, so containers reach each other by name (for example Nginx Proxy Manager forwards to `http://sonarr:8989`). Exceptions: Plex uses the host network, and AdGuard Home and adguard-mcp each get their own LAN IP on `bond0` (see [Network](network.md)).
 - **User:** `PUID=99`, `PGID=100` (Unraid's `nobody:users`) unless noted.
 - **Paths:** `/mnt/user/appdata/<app>` for config, `/mnt/user/media/library/...` for media, `/mnt/user/downloads/` for downloads. NZBGet and the *arr apps all map downloads to the same `/downloads` path, so no remote path mappings are needed.
 - **Logs:** Docker log rotation is on (10 MB × 3 files per container).
@@ -13,7 +13,8 @@ The 19 Docker containers running on the Unraid server, from their Unraid templat
 
 | Container | Image | Network | Ports (host:container) | Proxied by NPM |
 |---|---|---|---|---|
-| AdGuard-Home | `adguard/adguardhome` | `bond0` (own IP) | 53/tcp, 53/udp, 3000 (web) | no |
+| AdGuard-Home | `adguard/adguardhome` | `bond0` (own IP) | 53/tcp, 53/udp, 80 (web) | no |
+| adguard-mcp | `ghcr.io/samik081/mcp-adguard-home` | `bond0` (own IP) | none mapped, 3000 (MCP over HTTP) | no |
 | apprise-api | `lscr.io/linuxserver/apprise-api` | terranet | 8010:8000 | no |
 | audiobookshelf | `ghcr.io/advplyr/audiobookshelf` | terranet | 13378:80 | yes, public |
 | chaptarr | `chaptarr/chaptarr:latest` | terranet | 8789 | no |
@@ -33,7 +34,7 @@ The 19 Docker containers running on the Unraid server, from their Unraid templat
 | vector | `timberio/vector:latest-alpine` | terranet | none | no |
 | victoria-logs | `victoriametrics/victoria-logs` | terranet | 9428 (web), 5514/udp+tcp (syslog) | no |
 
-Updates: the Appdata Backup plugin updates containers right after backing them up (see [Nightly schedule](nightly-schedule.md)). Exceptions: it doesn't stop or update [AdGuard Home](#adguard-home), and it neither stops nor archives [victoria-logs](#victoria-logs), though it still updates it.
+Updates: the Appdata Backup plugin updates containers right after backing them up (see [Nightly schedule](nightly-schedule.md)). Exceptions: it doesn't stop or update [AdGuard Home](#adguard-home), it leaves out [adguard-mcp](#adguard-mcp) entirely (updated by hand), and it neither stops nor archives [victoria-logs](#victoria-logs), though it still updates it.
 
 ## Per container
 
@@ -47,6 +48,24 @@ DNS filtering for the Trusted and VPN networks. On `bond0` with a fixed LAN IP (
 | `/opt/adguardhome/conf` | `/mnt/user/appdata/adguard/config` |
 
 Appdata Backup: "Skip stopping of container?" is "Yes", so DNS stays up during the nightly run, and "Update container after backup?" is "No". The working folder is excluded; the configuration is still archived.
+
+### adguard-mcp
+
+MCP server for AdGuard Home (v0.11.0 at install), so Claude can read AdGuard's status, stats, clients and filtering. On `bond0` with its own fixed LAN IP (`YOUR_ADGUARD_MCP_IP`, outside the DHCP range). Unraid's custom network is macvlan with "Host access to custom networks" off, so the host and containers on `terranet` can't reach containers on `bond0`. AdGuard Home is on `bond0`, so this container has to be too. No ports are mapped: it listens on port 3000 on its own IP (MCP over HTTP, health check at `/health`).
+
+| Variable | Value |
+|---|---|
+| `MCP_TRANSPORT` | `http` |
+| `ADGUARD_URL` | `http://YOUR_ADGUARD_IP` (AdGuard's web UI, port 80) |
+| `ADGUARD_USERNAME` | `YOUR_ADGUARD_USER` (a dedicated AdGuard user, not the main login) |
+| `ADGUARD_PASSWORD` | `YOUR_ADGUARD_PASSWORD` |
+| `ADGUARD_ACCESS_TIER` | `read-only` (29 read-only tools, none that change settings) |
+
+AdGuard Home has no read-only users or roles, so the dedicated user is still a full admin inside AdGuard. The read-only tier is what limits what the MCP server can do.
+
+The HTTP endpoint has no authentication: anything that can reach its IP can query AdGuard through it. See [Network](network.md) for the recommended firewall restriction.
+
+It has no appdata and isn't selected in the Appdata Backup plugin, so the nightly run never stops, archives or updates it. Update it by hand from the Unraid Docker tab. The image has no tag, so it pulls `latest` and the version changes with each update.
 
 ### apprise-api
 

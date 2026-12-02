@@ -4,7 +4,7 @@ Three tiers, each covering a different failure.
 
 | Tier | What | Schedule | Retention | Protects against |
 |---|---|---|---|---|
-| Daily | Appdata Backup plugin, all containers plus flash | 03:00 daily | 30 days, keep at least 10 | Corruption, bad updates |
+| Daily | Appdata Backup plugin, all containers except adguard-mcp (nothing to back up) and victoria-logs, plus flash | 03:00 daily | 30 days, keep at least 10 | Corruption, bad updates |
 | Snapshot | Copy of the daily archive, by post-run script | 1st and 15th | 24 (about a year) | Comparing or recovering older config |
 | Offsite | Newest archive, rclone crypt remote to Dropbox | Sundays 03:45 | Newest 4 | Losing the server |
 

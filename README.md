@@ -29,7 +29,7 @@ Every key, token, and address has been replaced with a placeholder. Nothing here
 
 ## Docs
 
-- [Containers](docs/containers.md): the 17 running containers with image, network, ports, paths and settings
+- [Containers](docs/containers.md): the 20 running containers with image, network, ports, paths and settings
 - [Network](docs/network.md): networks, Wi-Fi, server bond and VLAN, Docker networks, firewall approach, DNS filtering, reverse proxy, remote access, threat management, switching and console settings
 - [Home Assistant](docs/home-assistant.md): the Home Assistant OS VM and how it's isolated
 - [Nightly schedule](docs/nightly-schedule.md): the order of the overnight jobs, User Scripts schedules, and the Plex database corruption that set them
@@ -156,6 +156,8 @@ Replace these before using the files:
 | `YOUR_MAL_CLIENT_ID`, `YOUR_MAL_CLIENT_SECRET` | `config.yml` | MyAnimeList API client |
 | `YOUR_WEBHOOK_ID`, `YOUR_WEBHOOK_TOKEN` | `apprise.yml` | The two parts of a Discord webhook URL |
 | `YOUR_ADGUARD_IP` | `docs/containers.md`, `docs/network.md` | Fixed LAN IP for the AdGuard Home container |
+| `YOUR_ADGUARD_MCP_IP` | `docs/containers.md`, `docs/network.md` | Fixed LAN IP for the adguard-mcp container |
+| `YOUR_ADGUARD_USER`, `YOUR_ADGUARD_PASSWORD` | `docs/containers.md` | Dedicated AdGuard Home user for adguard-mcp |
 | `YOUR_NZBGET_USER`, `YOUR_NZBGET_PASSWORD` | `docs/containers.md` | NZBGet web UI login |
 | `YOUR_PLEX_CLAIM` | `docs/containers.md` | Claim token from plex.tv/claim (first start only) |
 
