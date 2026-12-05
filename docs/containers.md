@@ -34,7 +34,7 @@ The 20 Docker containers running on the Unraid server, from their Unraid templat
 | vector | `timberio/vector:latest-alpine` | terranet | none | no |
 | victoria-logs | `victoriametrics/victoria-logs` | terranet | 9428 (web), 5514/udp+tcp (syslog) | no |
 
-Updates: the Appdata Backup plugin updates containers right after backing them up (see [Nightly schedule](nightly-schedule.md)). Exceptions: it doesn't stop or update [AdGuard Home](#adguard-home), it leaves out [adguard-mcp](#adguard-mcp) entirely (updated by hand), and it neither stops nor archives [victoria-logs](#victoria-logs), though it still updates it.
+Updates: the Appdata Backup plugin updates containers right after backing them up (see [Nightly schedule](nightly-schedule.md)). Exceptions: it doesn't stop or update [AdGuard Home](#adguard-home), it leaves out [adguard-mcp](#adguard-mcp) entirely (updated by hand), and [victoria-logs](#victoria-logs) is handled normally but must stay set to be stopped.
 
 ## Per container
 
@@ -65,7 +65,7 @@ AdGuard Home has no read-only users or roles, so the dedicated user is still a f
 
 The HTTP endpoint has no authentication: anything that can reach its IP can query AdGuard through it. The existing UniFi zone rules already limit that to the trusted LAN and VPN; see [Network](network.md).
 
-It has no appdata and isn't selected in the Appdata Backup plugin, so the nightly run never stops, archives or updates it. Update it by hand from the Unraid Docker tab. The image has no tag, so it pulls `latest` and the version changes with each update.
+It has no appdata, and in the Appdata Backup plugin its top-level "Skip?" is "Yes", so the nightly run never stops, archives or updates it. The plugin includes every new container by default, so this has to be set by hand after (re)creating it. Update it by hand from the Unraid Docker tab. The image has no tag, so it pulls `latest` and the version changes with each update.
 
 ### apprise-api
 
@@ -277,6 +277,6 @@ Long-term store for all container logs and NPM access logs (from vector), Unraid
 
 Alerts: [`log-alerts.sh`](../README.md#log-alertssh) queries it every 5 minutes and notifies through apprise-api.
 
-Appdata Backup: under advanced options, "Skip backup?" is "Yes, skip backup and do stop/start only" and "Skip stopping of container?" is "Yes", so the nightly run neither stops it (no syslog gap) nor archives up to 20 GiB of logs. The top-level "Skip?" stays "No", so the plugin still updates it after the backup ("Update container after backup?" follows the global setting). Don't use the top-level skip or exclude `/mnt/user/appdata/victoria-logs` instead: a full skip also drops the update, and excluding its only volume makes the plugin warn every night that it "does not have any volume to back up". Log history isn't backed up: a lost drive loses it, while the settings above rebuild the container.
+Appdata Backup: backed up like any other container, and stopped while it's archived ("Skip backup?" and "Skip stopping of container?" both "No"; it's updated afterwards per the global setting). It must be stopped: backed up while running, tar verification fails because today's partition (`parts.json`) changes mid-check. The stop lasts about 20 seconds near the end of the run. Container logs aren't lost in that window (vector retries and holds them until it's back); syslog sent over UDP during it is.
 
 Retention: 1 year or 20 GiB, whichever comes first; the oldest data is dropped first. In UniFi: Settings > CyberSecure > Traffic Logging > Activity Logging (SIEM server) pointing at `YOUR_SERVER_IP` port 5514, with every content category on except Firewall Default Policy (too noisy). The switch and access points send their logs directly rather than through the gateway, so they need a firewall rule allowing the network-gear VLAN to reach the server on UDP 5514, placed above any rule that blocks that VLAN from the server's network.
