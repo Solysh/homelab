@@ -63,7 +63,7 @@ MCP server for AdGuard Home (v0.11.0 at install), so Claude can read AdGuard's s
 
 AdGuard Home has no read-only users or roles, so the dedicated user is still a full admin inside AdGuard. The read-only tier is what limits what the MCP server can do.
 
-The HTTP endpoint has no authentication: anything that can reach its IP can query AdGuard through it. See [Network](network.md) for the recommended firewall restriction.
+The HTTP endpoint has no authentication: anything that can reach its IP can query AdGuard through it. The existing UniFi zone rules already limit that to the trusted LAN and VPN; see [Network](network.md).
 
 It has no appdata and isn't selected in the Appdata Backup plugin, so the nightly run never stops, archives or updates it. Update it by hand from the Unraid Docker tab. The image has no tag, so it pulls `latest` and the version changes with each update.
 
