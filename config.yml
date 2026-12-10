@@ -227,7 +227,7 @@ radarr:                            # Can be individually specified per library a
   add_existing: false
   upgrade_existing: false
   monitor_existing: false
-  root_folder_path: /movies/Movies # This value is CASE SENSITIVE
+  root_folder_path: /data/library/movies/Movies # This value is CASE SENSITIVE
   monitor: true
   availability: released
   quality_profile: HD Bluray + WEB # This value is CASE SENSITIVE
@@ -243,7 +243,7 @@ sonarr:                            # Can be individually specified per library a
   add_existing: false
   upgrade_existing: false
   monitor_existing: false
-  root_folder_path: /tv/TV Shows    # This value is CASE SENSITIVE
+  root_folder_path: /data/library/tv/TV Shows    # This value is CASE SENSITIVE
   monitor: all
   quality_profile: WEB-1080p (Alternative) # This value is CASE SENSITIVE
   language_profile: English

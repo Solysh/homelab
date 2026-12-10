@@ -6,7 +6,8 @@ The 20 Docker containers running on the Unraid server, from their Unraid templat
 
 - **Network:** everything is on the custom bridge network `terranet`, so containers reach each other by name (for example Nginx Proxy Manager forwards to `http://sonarr:8989`). Exceptions: Plex uses the host network, and AdGuard Home and adguard-mcp each get their own LAN IP on `bond0` (see [Network](network.md)).
 - **User:** `PUID=99`, `PGID=100` (Unraid's `nobody:users`) unless noted.
-- **Paths:** `/mnt/user/appdata/<app>` for config, `/mnt/user/media/library/...` for media, `/mnt/user/downloads/` for downloads. NZBGet and the *arr apps all map downloads to the same `/downloads` path, so no remote path mappings are needed.
+- **Paths:** `/mnt/user/appdata/<app>` for config. Media and downloads share one share, `media`: the library is in `/mnt/user/media/library/...` and downloads in `/mnt/user/media/downloads/`. Sonarr and Radarr mount the whole share at `/data`, and NZBGet and Chaptarr mount `/mnt/user/media/downloads` at the same `/data/downloads`, so every app sees the same paths and no remote path mappings are needed. Because downloads and library are on the same share, an import is an instant rename instead of a copy.
+- **`media` share:** primary storage is the cache pool, secondary is the array, and the mover moves cache → array. New imports stay on the cache until Mover Tuning moves them (files older than 7 days, once the cache is over 60% used, down to 40%; runs at 16:00 and 22:00, outside the daily ZFS scrub). The share's minimum free space (180 GB) is the overflow point: below it, new files go straight to the array. Cache-only shares (`appdata`, `system`, `vms`) keep a much lower minimum (10 GB), so they are never refused while the overflow shares still have room.
 - **Logs:** Docker log rotation is on (10 MB × 3 files per container).
 
 ## Summary
@@ -95,7 +96,7 @@ Books and audiobooks manager (an *arr fork). Uses SQLite; the PostgreSQL variabl
 | `/config` | `/mnt/user/appdata/chaptarr/config` |
 | `/audiobooks` | `/mnt/user/media/library/books/audiobooks/` |
 | `/ebooks` | `/mnt/user/media/library/books/ebooks/` |
-| `/downloads` | `/mnt/user/downloads/` |
+| `/data/downloads` | `/mnt/user/media/downloads/` |
 | `UMASK` | `002` |
 | `TZ` | `America/New_York` |
 
@@ -150,7 +151,7 @@ Usenet downloader.
 | Container path / variable | Value |
 |---|---|
 | `/config` | `/mnt/user/appdata/nzbget` |
-| `/downloads` | `/mnt/user/downloads/` |
+| `/data/downloads` | `/mnt/user/media/downloads/` (`DestDir=/data/downloads/completed`) |
 | `NZBGET_USER` | `YOUR_NZBGET_USER` |
 | `NZBGET_PASS` | `YOUR_NZBGET_PASSWORD` |
 
@@ -194,9 +195,10 @@ Indexer manager for Radarr and Sonarr.
 
 | Container path | Host path |
 |---|---|
-| `/movies` | `/mnt/user/media/library/movies/` |
-| `/downloads` | `/mnt/user/downloads/` |
+| `/data` | `/mnt/user/media/` |
 | `/config` | `/mnt/user/appdata/radarr` |
+
+Root folders `/data/library/movies/Movies` and `/data/library/movies/Movies - Kids`; recycle bin `/data/library/movies/.recycle`.
 
 ### Seerr
 
@@ -216,9 +218,10 @@ On the `develop` tag.
 
 | Container path | Host path |
 |---|---|
-| `/tv` | `/mnt/user/media/library/tv/` |
-| `/downloads` | `/mnt/user/downloads/` |
+| `/data` | `/mnt/user/media/` |
 | `/config` | `/mnt/user/appdata/sonarr` |
+
+Root folders `/data/library/tv/TV Shows`, `/data/library/tv/TV Shows - Kids` and `/data/library/tv/TV Shows - Anime`; recycle bin `/data/library/tv/.recycle`.
 
 ### tautulli
 
