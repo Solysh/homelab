@@ -98,6 +98,8 @@ Runs every 5 minutes and queries [VictoriaLogs](docs/containers.md#victoria-logs
 - One client getting 20 or more 401/403 responses from Nginx Proxy Manager within 10 minutes (once per client per hour)
 - The UniFi syslog going silent for 30 minutes, or no container logs for an hour (Vector stopped)
 - VictoriaLogs not answering for 3 runs in a row (so a restart for an update doesn't alert)
+- Sonarr or Radarr grabbing the same release 3 or more times in 24 hours, with the latest grab in the last hour (an upgrade loop)
+- A Recyclarr sync that didn't succeed, or no successful sync for 26 hours
 
 Each run covers the time since the previous one, so events are not missed or sent twice. If VictoriaLogs is down or a query fails, the window doesn't move forward and the next run catches up. State is kept in `/mnt/user/appdata/log-alerts`. Each section lists up to 10 events (`MAX_LINES`) before "...and N more", and the whole message is cut at a line end before Discord's 2000-character limit.
 

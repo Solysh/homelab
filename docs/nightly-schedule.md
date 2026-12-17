@@ -16,7 +16,7 @@
 | Job | Schedule |
 |---|---|
 | Parity check | First Sunday of January, April, July and October, from 00:00, in daily 2-hour increments. No corrections written. |
-| Mover Tuning | Daily at 10:00 and 22:00. The built-in mover schedule is disabled. |
+| Mover Tuning | Hourly. Moves files older than 7 days, and only once the cache is over 60% full. The built-in mover schedule is disabled. |
 | SSD TRIM | Sundays 10:00 |
 
 ## User Scripts
@@ -44,7 +44,7 @@ Run by the User Scripts plugin. The three repo scripts are installed under `/boo
 - **Posterizarr before Kometa**, so fresh artwork is on disk when Kometa applies assets and overlays. It starts 30 minutes after the UniFi update to give the network time to come back.
 - **Nothing overlaps Plex maintenance.** Plex's window originally sat at 02:00 to 05:00, right on top of the backup. The backup plugin stopped Plex mid-maintenance and corrupted the database several nights in a row. Moving the window to 05:00 to 08:00 then collided with Kometa at 05:00, so Kometa moved to 08:30.
 - **Plex gets a 120 s stop timeout** (`--stop-timeout=120` in Extra Parameters) so it can shut down cleanly when the backup stops it.
-- **Nothing heavy in the evening**, when the server is in use. Mover Tuning's 22:00 run only moves files once the cache passes its usage threshold.
+- **Nothing heavy in the evening**, when the server is in use. Mover Tuning runs hourly, evenings included, but only moves files once the cache passes its usage threshold.
 - **One automatic container updater.** The backup plugin updates containers right after backing them up ([exceptions](containers.md#summary)). Community Applications' Docker auto-update is off so the two don't race.
 
 ## Recovering from Plex DB corruption

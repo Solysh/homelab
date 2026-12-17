@@ -17,6 +17,11 @@ NOTIFY=/usr/local/emhttp/webGui/scripts/notify
 BURST_MIN="${BURST_MIN:-10}"        # NPM: look at the last N minutes...
 BURST_LIMIT="${BURST_LIMIT:-20}"      # ...and alert when one client got this many 401/403 responses
 BURST_COOLDOWN=3600
+REPEAT_LIMIT="${REPEAT_LIMIT:-3}"     # alert when Sonarr or Radarr grabbed the same release this many times in 24 hours
+REPEAT_COOLDOWN=21600
+REPEAT_RECENT_MIN="${REPEAT_RECENT_MIN:-60}"  # ...and only while the latest grab is this recent, so a stopped loop goes quiet
+SYNC_STALE_H="${SYNC_STALE_H:-26}"    # alert if Recyclarr has had no successful sync for this long (it syncs daily)
+SYNC_COOLDOWN=86400
 GW_SILENT_MIN="${GW_SILENT_MIN:-30}"    # alert if the gateway's syslog has been silent this long
 CT_SILENT_MIN="${CT_SILENT_MIN:-60}"    # alert if no container logs have arrived this long
 SILENT_COOLDOWN=21600
@@ -135,12 +140,17 @@ section "Disk errors on $UNRAID_HOST" \
   "$RANGE hostname:\"$UNRAID_HOST\" _msg:~\"$DISK_RE\" -_msg:~\"loop[0-9]\" | sort by (_time)" \
   '"\(t)  \(.app_name // "?"): \(._msg | .[0:200])"' || FAILED="$FAILED disk"
 
+# 4. Recyclarr syncs that ended in anything but success.
+section "Recyclarr sync failures" \
+  "$RANGE container_name:recyclarr \"completed with status\" -\"completed with status Succeeded\" | sort by (_time)" \
+  '"\(t)  \(._msg | .[0:200])"' || FAILED="$FAILED recyclarr"
+
 if [ -n "$FAILED" ]; then
   echo "Query failed for:$FAILED. Nothing sent; the next run will retry the same window." >&2
   exit 1
 fi
 
-# 4. NPM: one client collecting many 401/403 responses (password guessing or a scanner).
+# 5. NPM: one client collecting many 401/403 responses (password guessing or a scanner).
 if OUT=$(vlq "_time:${BURST_MIN}m container_name:npm stream:access status:in(401,403) | stats by (client) count() hits, count_uniq(vhost) sites | filter hits:>=$BURST_LIMIT | sort by (hits desc)"); then
   BURSTS=""
   while IFS=$'\t' read -r CLIENT HITS SITES; do
@@ -150,8 +160,28 @@ if OUT=$(vlq "_time:${BURST_MIN}m container_name:npm stream:access status:in(401
   [ -n "$BURSTS" ] && SECTIONS+=("**NPM 401/403 bursts (last $BURST_MIN min)**"$'\n'"${BURSTS%$'\n'}")
 fi
 
-# 5. Sources that went quiet.
+# 6. Sonarr or Radarr grabbing the same release again and again (an upgrade loop that fills the disk).
+if OUT=$(vlq '_time:24h container_name:in(radarr,sonarr) "Report for" "sent to"'); then
+  REPEATS=""
+  while IFS=$'\t' read -r HITS APP RELEASE; do
+    [ -n "$RELEASE" ] || continue
+    due "repeat-$APP-${RELEASE// /_}" "$REPEAT_COOLDOWN" && REPEATS="$REPEATS$APP grabbed $RELEASE $HITS times"$'\n'
+  done < <(printf '%s' "$OUT" | jq -rs --argjson min "$REPEAT_LIMIT" --argjson since $((NOW - REPEAT_RECENT_MIN * 60)) '
+    [.[] | {app: .container_name, at: (._time | sub("\\.[0-9]+"; "") | fromdate), release: (._msg | capture("from indexer .*?\\. (?<r>.+?)\\s*$").r)}]
+    | group_by([.app, .release])[] | select(length >= $min and (map(.at) | max) >= $since) | [length, .[0].app, .[0].release] | @tsv')
+  [ -n "$REPEATS" ] && SECTIONS+=("**Repeat downloads (last 24 h)**"$'\n'"${REPEATS%$'\n'}")
+fi
+
+# 7. Sources that went quiet.
 count() { vlq "$1 | stats count() c" | jq -r '.c // 0' 2>/dev/null; }
+
+# A config error stops Recyclarr before it logs a failed sync, so also check that one succeeded lately.
+SYNCS=$(count "_time:${SYNC_STALE_H}h container_name:recyclarr \"completed with status Succeeded\"")
+if [ "$SYNCS" = "0" ]; then
+  due recyclarr-stale "$SYNC_COOLDOWN" && SECTIONS+=("**Recyclarr not syncing**"$'\n'"No successful sync for $SYNC_STALE_H hours. Check the recyclarr container's log.")
+elif [ -n "$SYNCS" ]; then
+  clear_cooldown recyclarr-stale
+fi
 GW=$(count "_time:${GW_SILENT_MIN}m hostname:\"$GATEWAY_HOST\"")
 if [ "${GW:-0}" = "0" ]; then
   due gw-silent "$SILENT_COOLDOWN" && SECTIONS+=("**UniFi syslog silent**"$'\n'"Nothing from $GATEWAY_HOST for $GW_SILENT_MIN minutes. Check Activity Logging (SIEM server) in UniFi.")
